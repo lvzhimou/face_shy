@@ -62,11 +62,17 @@ enum StickerCatalog {
     }
 
     static func image(named fileName: String, pack: StickerPack) -> UIImage? {
-        guard let url = Bundle.main.url(forResource: fileName,
-                                        withExtension: "png",
-                                        subdirectory: "StickerPacks/\(pack.folder)"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
+        // pbxproj 用 folder reference 打包，bundle 中目录直接位于根目录（如 Boys/），
+        // 而非 StickerPacks/Boys/。两种路径都兼容，避免不同打包方式下贴图空白。
+        let dirs = [pack.folder, "StickerPacks/\(pack.folder)"]
+        for dir in dirs {
+            guard let url = Bundle.main.url(forResource: fileName,
+                                            withExtension: "png",
+                                            subdirectory: dir),
+                  let data = try? Data(contentsOf: url) else { continue }
+            return UIImage(data: data)
+        }
+        return nil
     }
 
     static func avatarImage(named fileName: String, gender: AvatarGender) -> UIImage? {
