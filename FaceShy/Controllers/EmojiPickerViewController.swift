@@ -305,21 +305,23 @@ final class StickerCell: UICollectionViewCell {
         contentView.layer.borderWidth = 0.5
         contentView.layer.borderColor = Theme.separator.cgColor
 
+        // 必须先把子视图加入视图层级，再激活约束；
+        // 否则 imageView / plusIcon 与 contentView 没有共同祖先，会抛
+        // "Unable to activate constraint ... no common ancestor" 异常并崩溃。
+        contentView.addSubviews(imageView, plusIcon)
+
         imageView.contentMode = .scaleAspectFit
         imageView.pinEdges(to: contentView, insets: UIEdgeInsets(top: 3, left: 3, bottom: 3, right: 3))
 
         plusIcon.image = UIImage(systemName: "plus")
         plusIcon.tintColor = Theme.brand
         plusIcon.contentMode = .scaleAspectFit
-        plusIcon.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             plusIcon.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
             plusIcon.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             plusIcon.widthAnchor.constraint(equalToConstant: 22),
             plusIcon.heightAnchor.constraint(equalToConstant: 22)
         ])
-
-        contentView.addSubviews(imageView, plusIcon)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }

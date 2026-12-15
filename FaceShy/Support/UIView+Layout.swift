@@ -19,6 +19,9 @@ extension UIView {
 
     /// 让当前视图四边贴合父视图
     func pinEdges(to other: UIView, insets: UIEdgeInsets = .zero) {
+        // 防御：约束要求两个视图位于同一层级。若调用方忘记先 addSubview，
+        // 这里自动挂载，避免 "no common ancestor" 运行时异常。
+        if superview == nil { other.addSubview(self) }
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             leadingAnchor.constraint(equalTo: other.leadingAnchor, constant: insets.left),
