@@ -33,16 +33,17 @@ enum WatermarkRenderer {
             let angle = config.rotation * .pi / 180
 
             if config.tiled {
-                let stepX = stampSize.width * 1.7
-                let stepY = stampSize.height * 1.7
-                var y: CGFloat = -stampSize.height
-                while y < pixel.height + stampSize.height {
-                    var x: CGFloat = -stampSize.width
-                    while x < pixel.width + stampSize.width {
+                // 极小图章 + 超大画布时限制绘制次数，避免极端配置下卡住
+                let stepX = max(stampSize.width * 1.7, 24)
+                let stepY = max(stampSize.height * 1.7, 24)
+                let maxCols = min(Int(ceil(pixel.width / stepX)) + 2, 200)
+                let maxRows = min(Int(ceil(pixel.height / stepY)) + 2, 200)
+                for row in 0..<maxRows {
+                    let y = -stampSize.height + CGFloat(row) * stepY
+                    for col in 0..<maxCols {
+                        let x = -stampSize.width + CGFloat(col) * stepX
                         drawCentered(stamp, at: CGPoint(x: x, y: y), angle: angle, in: ctx)
-                        x += stepX
                     }
-                    y += stepY
                 }
             } else {
                 let pad = min(pixel.width, pixel.height) * 0.045

@@ -292,13 +292,14 @@ final class HomeViewController: UIViewController {
     }
 
     private func makeFeatureTile(symbol: String, title: String) -> UIView {
-        let tile = GlassCardView()
-        tile.corner = 20
-        // 只是说明性磁贴，不是按钮 —— 玻璃底 + 关闭交互，避免「整页都能点」的错觉
+        // 纯说明性内容：无卡片、无描边、无背景，避免看起来像可点击的方框
+        let tile = UIView()
+        tile.backgroundColor = .clear
+        tile.isUserInteractionEnabled = false
 
         let icon = UIImageView(image: UIImage(systemName: symbol,
                                               withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .semibold)))
-        icon.tintColor = Theme.brand.withAlphaComponent(0.75)
+        icon.tintColor = Theme.brand.withAlphaComponent(0.45)
         icon.contentMode = .center
         icon.translatesAutoresizingMaskIntoConstraints = false
         icon.isUserInteractionEnabled = false
@@ -347,9 +348,9 @@ final class HomeViewController: UIViewController {
             let number = UILabel()
             number.text = "\(index + 1)"
             number.font = Theme.roundedFont(12, weight: .bold)
-            number.textColor = Theme.brand
+            number.textColor = Theme.brand.withAlphaComponent(0.65)
             number.textAlignment = .center
-            number.backgroundColor = Theme.brandSoft
+            number.backgroundColor = Theme.brandSoft.withAlphaComponent(0.55)
             number.layer.cornerRadius = 11
             number.clipsToBounds = true
             number.translatesAutoresizingMaskIntoConstraints = false
@@ -375,8 +376,10 @@ final class HomeViewController: UIViewController {
             stack.addArrangedSubview(row)
         }
 
-        let card = GlassCardView()
-        card.corner = 22
+        // 使用步骤也是纯说明内容：无卡片、无描边，只留淡色文字与序号
+        let card = UIView()
+        card.backgroundColor = .clear
+        card.isUserInteractionEnabled = false
 
         let vertical = UIStackView(arrangedSubviews: [title, stack])
         vertical.axis = .vertical

@@ -22,6 +22,9 @@ final class EmojiPickerViewController: UIViewController {
 
     private let store = CustomStickerStore.shared
     private var customStickers: [String] = []
+    /// 当前页签的文件名快照：只在切换页签时计算一次，
+    /// 避免 cellForItemAt 每次都重新枚举 bundle（90 个 URL + 排序）导致滚动卡死。
+    private var currentNames: [String] = []
 
     /// 页签顺序：男生 / 女生 / 动漫 / 表情 / 我的贴纸
     private enum Tab: Int, CaseIterable {
@@ -59,7 +62,8 @@ final class EmojiPickerViewController: UIViewController {
         view.backgroundColor = Theme.background
         setupSheet()
         setupUI()
-        reloadCustomStickers()
+        customStickers = store.stickerFileNames()
+        reloadCurrentTab()
     }
 
     private func setupSheet() {
@@ -160,6 +164,17 @@ final class EmojiPickerViewController: UIViewController {
         updateEmptyState()
     }
 
+    /// 切换页签时刷新一次数据快照，并后台预热缩略图
+    private func reloadCurrentTab() {
+        currentNames = namesForCurrentTab()
+        if let pack = currentTab.pack {
+            StickerCatalog.preloadThumbnails(for: pack)
+        }
+        collectionView.setContentOffset(.zero, animated: false)
+        collectionView.reloadData()
+        updateEmptyState()
+    }
+
     private func updateEmptyState() {
         let count = collectionView.numberOfItems(inSection: 0)
         view.viewWithTag(998)?.isHidden = count > 0
@@ -167,9 +182,7 @@ final class EmojiPickerViewController: UIViewController {
 
     @objc private func segmentChanged() {
         hintLabel.text = hint(for: currentTab)
-        collectionView.setContentOffset(.zero, animated: false)
-        collectionView.reloadData()
-        updateEmptyState()
+        reloadCurrentTab()
     }
 
     private var customItemCount: Int { customStickers.count + 1 }
@@ -220,7 +233,7 @@ final class EmojiPickerViewController: UIViewController {
 extension EmojiPickerViewController: UICollectionViewDataSource {
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        isCustomMode ? customItemCount : namesForCurrentTab().count
+        isCustomMode ? customItemCount : currentNames.count
     }
 
     func collectionView(_ collectionView: UICollectionView,
@@ -230,12 +243,15 @@ extension EmojiPickerViewController: UICollectionViewDataSource {
         if isCustomMode {
             if indexPath.item == 0 {
                 cell.configureUpload()
-            } else {
+            } else if indexPath.item - 1 < customStickers.count {
                 cell.configure(image: store.image(named: customStickers[indexPath.item - 1]))
             }
-        } else if let pack = currentTab.pack {
-            let name = namesForCurrentTab()[indexPath.item]
-            cell.configure(image: StickerCatalog.image(named: name, pack: pack))
+        } else if let pack = currentTab.pack, indexPath.item < currentNames.count {
+            let name = currentNames[indexPath.item]
+            cell.configure(image: StickerCatalog.thumbnail(named: name, pack: pack))
+        } else {
+            // 数据快照与 indexPath 不一致时清空，避免复用残留上一张图
+            cell.configure(image: nil)
         }
         return cell
     }
@@ -266,8 +282,8 @@ extension EmojiPickerViewController: UICollectionViewDelegateFlowLayout {
             }
             return
         }
-        guard let pack = currentTab.pack else { return }
-        let name = namesForCurrentTab()[indexPath.item]
+        guard let pack = currentTab.pack, indexPath.item < currentNames.count else { return }
+        let name = currentNames[indexPath.item]
         onPick?(.sticker(fileName: name, pack: pack))
         dismiss(animated: true)
     }
