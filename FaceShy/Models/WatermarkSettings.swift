@@ -35,15 +35,15 @@ enum WatermarkPosition: String, CaseIterable {
     /// 归一化锚点：(0,0) 左上，(1,1) 右下
     var anchor: CGPoint {
         switch self {
-        case .topLeft: return (0, 0)
-        case .topCenter: return (0.5, 0)
-        case .topRight: return (1, 0)
-        case .middleLeft: return (0, 0.5)
-        case .center: return (0.5, 0.5)
-        case .middleRight: return (1, 0.5)
-        case .bottomLeft: return (0, 1)
-        case .bottomCenter: return (0.5, 1)
-        case .bottomRight: return (1, 1)
+        case .topLeft: return CGPoint(x: 0, y: 0)
+        case .topCenter: return CGPoint(x: 0.5, y: 0)
+        case .topRight: return CGPoint(x: 1, y: 0)
+        case .middleLeft: return CGPoint(x: 0, y: 0.5)
+        case .center: return CGPoint(x: 0.5, y: 0.5)
+        case .middleRight: return CGPoint(x: 1, y: 0.5)
+        case .bottomLeft: return CGPoint(x: 0, y: 1)
+        case .bottomCenter: return CGPoint(x: 0.5, y: 1)
+        case .bottomRight: return CGPoint(x: 1, y: 1)
         }
     }
 }

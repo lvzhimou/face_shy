@@ -27,17 +27,18 @@ enum WatermarkRenderer {
             image.draw(in: CGRect(origin: .zero, size: pixel))
 
             guard let stamp = makeStamp(config: config, canvas: pixel) else { return }
+            let stampSize = stamp.size
             ctx.saveGState()
             ctx.setAlpha(config.opacity)
             let angle = config.rotation * .pi / 180
 
             if config.tiled {
-                let stepX = stamp.width * 1.7
-                let stepY = stamp.height * 1.7
-                var y: CGFloat = -stamp.height
-                while y < pixel.height + stamp.height {
-                    var x: CGFloat = -stamp.width
-                    while x < pixel.width + stamp.width {
+                let stepX = stampSize.width * 1.7
+                let stepY = stampSize.height * 1.7
+                var y: CGFloat = -stampSize.height
+                while y < pixel.height + stampSize.height {
+                    var x: CGFloat = -stampSize.width
+                    while x < pixel.width + stampSize.width {
                         drawCentered(stamp, at: CGPoint(x: x, y: y), angle: angle, in: ctx)
                         x += stepX
                     }

@@ -262,11 +262,13 @@ final class WatermarkSettingsViewController: UIViewController {
         let fmt = UIGraphicsImageRendererFormat.default()
         fmt.scale = 1
         return UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+            let c = ctx.cgContext
             let colors = [UIColor(rgb: 0x8E7CFF).cgColor, UIColor(rgb: 0x3C8CE7).cgColor]
             let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: nil)!
-            ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-            UIColor.white.withAlphaComponent(0.12).setFill()
-            ctx.fillEllipse(in: CGRect(x: 60, y: 40, width: 240, height: 240))
+            c.drawLinearGradient(g, start: CGPoint(x: 0, y: 0),
+                                 end: CGPoint(x: size.width, y: size.height), options: [])
+            c.setFillColor(UIColor.white.withAlphaComponent(0.12).cgColor)
+            c.fillEllipse(in: CGRect(x: 60, y: 40, width: 240, height: 240))
         }
     }
 
