@@ -82,8 +82,10 @@ enum EditorRenderer {
         let rect = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
 
         switch item.content {
-        case .emoji(let value):
-            drawEmoji(value, in: rect)
+        case .sticker(let fileName, let pack):
+            if let sticker = StickerCatalog.image(named: fileName, pack: pack) {
+                sticker.draw(in: aspectFitRect(content: sticker.size, in: rect))
+            }
 
         case .avatar(let fileName, let gender):
             if let sticker = StickerCatalog.avatarImage(named: fileName, gender: gender) {
@@ -95,16 +97,6 @@ enum EditorRenderer {
                 sticker.draw(in: aspectFitRect(content: sticker.size, in: rect))
             }
         }
-    }
-
-    private static func drawEmoji(_ emoji: String, in rect: CGRect) {
-        guard rect.width > 1, rect.height > 1 else { return }
-        let fontSize = min(rect.width, rect.height) * 0.94
-        let attributed = NSAttributedString(string: emoji,
-                                            attributes: [.font: UIFont.systemFont(ofSize: fontSize)])
-        let textSize = attributed.size()
-        attributed.draw(at: CGPoint(x: rect.midX - textSize.width / 2,
-                                    y: rect.midY - textSize.height / 2))
     }
 
     /// 内容等比缩放后居中于指定矩形

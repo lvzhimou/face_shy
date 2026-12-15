@@ -2,11 +2,8 @@
 //  EmojiPickerViewController.swift
 //  FaceShy
 //
-//  表情面板（4 个页签）：
-//  - 「表情」：系统 emoji（已筛选为可遮脸的）
-//  - 「女生」/「男生」：内置 Q版人物头像表情
-//  - 「我的贴纸」：上传自定义贴纸（自动抠图，保存到沙盒）、长按删除
-//
+//  贴图面板：男生 / 女生 / 动漫 / 表情 / 我的贴纸
+//  每组 6 列，纯透明底贴图，无系统 emoji。
 //  点选后通过 onPick 回调给编辑器替换贴纸内容。
 //
 
@@ -14,10 +11,7 @@ import UIKit
 
 final class EmojiPickerViewController: UIViewController {
 
-    /// 选中内容后的回调
     var onPick: ((ItemContent) -> Void)?
-
-    /// 是否是从「换表情」入口进来的（只影响提示文案）
     var isReplacingItem = false
 
     // MARK: - State
@@ -27,29 +21,36 @@ final class EmojiPickerViewController: UIViewController {
     private var collectionView: UICollectionView!
 
     private let store = CustomStickerStore.shared
-
     private var customStickers: [String] = []
+
+    /// 页签顺序：男生 / 女生 / 动漫 / 表情 / 我的贴纸
+    private enum Tab: Int, CaseIterable {
+        case boy = 0, girl, anime, face, custom
+
+        var pack: StickerPack? {
+            switch self {
+            case .boy: return .boy
+            case .girl: return .girl
+            case .anime: return .anime
+            case .face: return .face
+            case .custom: return nil
+            }
+        }
+
+        var title: String {
+            pack?.title ?? "我的贴纸"
+        }
+    }
+
+    private var currentTab: Tab {
+        Tab(rawValue: max(0, segmentedControl.selectedSegmentIndex)) ?? .boy
+    }
+
+    private var isCustomMode: Bool { currentTab == .custom }
 
     private let columnCount: CGFloat = 6
     private let cellSpacing: CGFloat = 8
-    private let sectionInset = UIEdgeInsets(top: 12, left: 16, bottom: 28, right: 16)
-
-    /// 当前选中的页签
-    private var currentSection: PickerSection {
-        PickerSection(rawValue: max(0, segmentedControl.selectedSegmentIndex)) ?? .emoji
-    }
-
-    private var isCustomMode: Bool { currentSection == .custom }
-
-    // MARK: - Init
-
-    init() {
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    private let sectionInset = UIEdgeInsets(top: 12, left: 12, bottom: 28, right: 12)
 
     // MARK: - Lifecycle
 
@@ -66,7 +67,7 @@ final class EmojiPickerViewController: UIViewController {
         if let sheet = sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
-            sheet.preferredCornerRadius = 22
+            sheet.preferredCornerRadius = 26
         }
     }
 
@@ -74,8 +75,8 @@ final class EmojiPickerViewController: UIViewController {
 
     private func setupUI() {
         let titleLabel = UILabel()
-        titleLabel.text = isReplacingItem ? "更换表情" : "选择表情"
-        titleLabel.font = Theme.font(18, weight: .bold)
+        titleLabel.text = isReplacingItem ? "更换贴图" : "选择贴图"
+        titleLabel.font = Theme.roundedFont(18, weight: .bold)
         titleLabel.textColor = Theme.textPrimary
 
         let closeButton = UIButton(type: .system)
@@ -92,21 +93,18 @@ final class EmojiPickerViewController: UIViewController {
         header.axis = .horizontal
         header.alignment = .center
 
-        // 分组页签：表情 / 女生 / 男生 / 我的贴纸
-        for (index, section) in PickerSection.allCases.enumerated() {
-            segmentedControl.insertSegment(withTitle: section.title, at: index, animated: false)
+        for (index, tab) in Tab.allCases.enumerated() {
+            segmentedControl.insertSegment(withTitle: tab.title, at: index, animated: false)
         }
         segmentedControl.selectedSegmentIndex = 0
         segmentedControl.addTarget(self, action: #selector(segmentChanged), for: .valueChanged)
-        segmentedControl.setTitleTextAttributes(
-            [.font: Theme.font(13, weight: .medium)], for: .normal)
-        segmentedControl.setTitleTextAttributes(
-            [.font: Theme.font(13, weight: .semibold)], for: .selected)
+        segmentedControl.setTitleTextAttributes([.font: Theme.font(12, weight: .medium)], for: .normal)
+        segmentedControl.setTitleTextAttributes([.font: Theme.font(12, weight: .semibold)], for: .selected)
 
         hintLabel.font = Theme.font(12)
         hintLabel.textColor = Theme.textSecondary
         hintLabel.numberOfLines = 0
-        hintLabel.text = defaultHint
+        hintLabel.text = hint(for: currentTab)
 
         let flowLayout = UICollectionViewFlowLayout()
         flowLayout.minimumInteritemSpacing = cellSpacing
@@ -117,26 +115,41 @@ final class EmojiPickerViewController: UIViewController {
         collectionView.backgroundColor = .clear
         collectionView.dataSource = self
         collectionView.delegate = self
-        collectionView.register(EmojiCell.self, forCellWithReuseIdentifier: EmojiCell.reuseIdentifier)
+        collectionView.register(StickerCell.self, forCellWithReuseIdentifier: StickerCell.reuseIdentifier)
         collectionView.alwaysBounceVertical = true
 
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
         collectionView.addGestureRecognizer(longPress)
+
+        let emptyLabel = UILabel()
+        emptyLabel.text = "这一组还没有贴图"
+        emptyLabel.font = Theme.font(14)
+        emptyLabel.textColor = Theme.textTertiary
+        emptyLabel.textAlignment = .center
+        emptyLabel.tag = 998
+        emptyLabel.isHidden = true
 
         let stack = UIStackView(arrangedSubviews: [header, segmentedControl, hintLabel, collectionView])
         stack.axis = .vertical
         stack.spacing = 12
         stack.setCustomSpacing(14, after: header)
 
-        view.addSubviews(stack)
-        stack.pinEdges(to: view, insets: UIEdgeInsets(top: 18, left: 16, bottom: 0, right: 16))
+        view.addSubviews(stack, emptyLabel)
+        stack.pinEdges(to: view, insets: UIEdgeInsets(top: 18, left: 12, bottom: 0, right: 12))
+        NSLayoutConstraint.activate([
+            emptyLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
     }
 
-    private var defaultHint: String {
-        if isReplacingItem {
-            return "点一下就能把当前贴纸换成这个表情。"
+    private func hint(for tab: Tab) -> String {
+        if tab == .custom {
+            return "本机上传的贴图，长按可删除。"
         }
-        return "点选后会替换选中的贴纸；若没有选中，则替换全部人脸贴纸。"
+        if isReplacingItem {
+            return "点一下即可替换当前贴纸。"
+        }
+        return "点选后替换人脸贴纸；未选中时替换全部。"
     }
 
     // MARK: - Data
@@ -144,22 +157,29 @@ final class EmojiPickerViewController: UIViewController {
     private func reloadCustomStickers() {
         customStickers = store.stickerFileNames()
         collectionView.reloadData()
+        updateEmptyState()
+    }
+
+    private func updateEmptyState() {
+        let count = collectionView.numberOfItems(inSection: 0)
+        view.viewWithTag(998)?.isHidden = count > 0
     }
 
     @objc private func segmentChanged() {
-        hintLabel.text = isCustomMode
-            ? "这些是你上传的贴纸，保存在本机沙盒。长按可删除。上传时会先本地自动抠图。"
-            : (currentSection == .emoji ? defaultHint : "Q版人物表情，自动贴表情时会按识别到的性别匹配。")
+        hintLabel.text = hint(for: currentTab)
         collectionView.setContentOffset(.zero, animated: false)
         collectionView.reloadData()
+        updateEmptyState()
     }
 
-    /// 自定义贴纸数量 + 1（多一个「上传」入口）
-    private var customItemCount: Int {
-        customStickers.count + 1
+    private var customItemCount: Int { customStickers.count + 1 }
+
+    private func namesForCurrentTab() -> [String] {
+        guard let pack = currentTab.pack else { return [] }
+        return StickerCatalog.fileNames(for: pack)
     }
 
-    // MARK: - 上传（走抠图流程）/ 删除
+    // MARK: - 上传 / 删除
 
     private func addCustomSticker() {
         StickerUploadFlow.start(from: self) { [weak self] fileName in
@@ -195,57 +215,27 @@ final class EmojiPickerViewController: UIViewController {
     }
 }
 
-// MARK: - 面板页签
-
-private enum PickerSection: Int, CaseIterable {
-    case emoji = 0
-    case girl = 1
-    case boy = 2
-    case custom = 3
-
-    var title: String {
-        switch self {
-        case .emoji: return "表情"
-        case .girl: return "女生"
-        case .boy: return "男生"
-        case .custom: return "我的贴纸"
-        }
-    }
-}
-
 // MARK: - UICollectionViewDataSource
 
 extension EmojiPickerViewController: UICollectionViewDataSource {
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        switch currentSection {
-        case .emoji: return StickerCatalog.emojis.count
-        case .girl: return StickerCatalog.girlStickers.count
-        case .boy: return StickerCatalog.boyStickers.count
-        case .custom: return customItemCount
-        }
+        isCustomMode ? customItemCount : namesForCurrentTab().count
     }
 
     func collectionView(_ collectionView: UICollectionView,
                         cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: EmojiCell.reuseIdentifier,
-                                                      for: indexPath) as! EmojiCell
-
-        switch currentSection {
-        case .emoji:
-            cell.configure(emoji: StickerCatalog.emojis[indexPath.item])
-        case .girl:
-            cell.configure(image: StickerCatalog.avatarImage(named: StickerCatalog.girlStickers[indexPath.item],
-                                                             gender: .girl))
-        case .boy:
-            cell.configure(image: StickerCatalog.avatarImage(named: StickerCatalog.boyStickers[indexPath.item],
-                                                             gender: .boy))
-        case .custom:
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: StickerCell.reuseIdentifier,
+                                                      for: indexPath) as! StickerCell
+        if isCustomMode {
             if indexPath.item == 0 {
                 cell.configureUpload()
             } else {
                 cell.configure(image: store.image(named: customStickers[indexPath.item - 1]))
             }
+        } else if let pack = currentTab.pack {
+            let name = namesForCurrentTab()[indexPath.item]
+            cell.configure(image: StickerCatalog.image(named: name, pack: pack))
         }
         return cell
     }
@@ -267,107 +257,72 @@ extension EmojiPickerViewController: UICollectionViewDelegateFlowLayout {
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
-
-        switch currentSection {
-        case .emoji:
-            onPick?(.emoji(StickerCatalog.emojis[indexPath.item]))
-            dismiss(animated: true)
-
-        case .girl:
-            let name = StickerCatalog.girlStickers[indexPath.item]
-            onPick?(.avatar(fileName: name, gender: .girl))
-            dismiss(animated: true)
-
-        case .boy:
-            let name = StickerCatalog.boyStickers[indexPath.item]
-            onPick?(.avatar(fileName: name, gender: .boy))
-            dismiss(animated: true)
-
-        case .custom:
+        if isCustomMode {
             if indexPath.item == 0 {
                 addCustomSticker()
             } else {
                 onPick?(.customSticker(fileName: customStickers[indexPath.item - 1]))
                 dismiss(animated: true)
             }
+            return
         }
+        guard let pack = currentTab.pack else { return }
+        let name = namesForCurrentTab()[indexPath.item]
+        onPick?(.sticker(fileName: name, pack: pack))
+        dismiss(animated: true)
     }
 }
 
 // MARK: - Cell
 
-final class EmojiCell: UICollectionViewCell {
+final class StickerCell: UICollectionViewCell {
 
-    static let reuseIdentifier = "EmojiCell"
+    static let reuseIdentifier = "StickerCell"
 
-    private let emojiLabel = UILabel()
     private let imageView = UIImageView()
     private let plusIcon = UIImageView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-
         contentView.backgroundColor = Theme.surface
-        contentView.roundCorners(radius: 12)
-
-        emojiLabel.font = UIFont.systemFont(ofSize: 30)
-        emojiLabel.textAlignment = .center
-        emojiLabel.adjustsFontSizeToFitWidth = true
-        emojiLabel.minimumScaleFactor = 0.4
+        contentView.roundCorners(radius: 14)
+        contentView.layer.borderWidth = 0.5
+        contentView.layer.borderColor = Theme.separator.cgColor
 
         imageView.contentMode = .scaleAspectFit
-        imageView.isHidden = true
+        imageView.pinEdges(to: contentView, insets: UIEdgeInsets(top: 3, left: 3, bottom: 3, right: 3))
 
         plusIcon.image = UIImage(systemName: "plus")
         plusIcon.tintColor = Theme.brand
         plusIcon.contentMode = .scaleAspectFit
-        plusIcon.isHidden = true
-
-        contentView.addSubviews(emojiLabel, imageView, plusIcon)
-        emojiLabel.pinEdges(to: contentView, insets: UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6))
-        imageView.pinEdges(to: contentView, insets: UIEdgeInsets(top: 5, left: 5, bottom: 5, right: 5))
+        plusIcon.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             plusIcon.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
             plusIcon.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             plusIcon.widthAnchor.constraint(equalToConstant: 22),
             plusIcon.heightAnchor.constraint(equalToConstant: 22)
         ])
+
+        contentView.addSubviews(imageView, plusIcon)
     }
 
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var isHighlighted: Bool {
-        didSet {
-            contentView.backgroundColor = isHighlighted ? Theme.surfaceAlt : Theme.surface
-        }
-    }
-
-    func configure(emoji: String) {
-        contentView.backgroundColor = Theme.surface
-        emojiLabel.isHidden = false
-        emojiLabel.text = emoji
-        imageView.isHidden = true
-        imageView.image = nil
-        plusIcon.isHidden = true
+        didSet { contentView.backgroundColor = isHighlighted ? Theme.surfaceAlt : Theme.surface }
     }
 
     func configure(image: UIImage?) {
         contentView.backgroundColor = Theme.surface
-        emojiLabel.isHidden = true
-        emojiLabel.text = nil
-        plusIcon.isHidden = true
-        imageView.isHidden = false
         imageView.image = image
+        imageView.isHidden = false
+        plusIcon.isHidden = true
     }
 
     func configureUpload() {
-        emojiLabel.isHidden = true
-        emojiLabel.text = nil
-        imageView.isHidden = true
-        imageView.image = nil
-        plusIcon.isHidden = false
         contentView.backgroundColor = Theme.brandSoft
+        imageView.image = nil
+        imageView.isHidden = true
+        plusIcon.isHidden = false
     }
 }

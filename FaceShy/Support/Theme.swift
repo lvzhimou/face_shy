@@ -80,5 +80,11 @@ enum Theme {
         proxy.standardAppearance = navBar
         proxy.compactAppearance = navBar
         proxy.scrollEdgeAppearance = navBar
+        proxy.tintColor = brand
+
+        // 分段控件统一品牌色
+        let segmented = UISegmentedControl.appearance()
+        segmented.selectedSegmentTintColor = brand
+        segmented.tintColor = surface
     }
 }

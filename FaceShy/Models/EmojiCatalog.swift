@@ -2,115 +2,95 @@
 //  StickerCatalog.swift
 //  FaceShy
 //
-//  内置表情目录，分三类：
-//  - emoji：系统 emoji，只保留「脸部占满整个字形」的表情，
-//    已剔除手势 / 物品 / 内脏 / 全身人物等遮不住脸的（💯 类、👍 类等）
-//  - 女生 / 男生：内置 Q版人物头像表情（bundle StickerPacks/Girls | Boys），
-//    用于自动贴表情时按识别到的性别匹配
-//
-//  全部资源随 App 打包，本地读取，无网络。
+//  内置贴图目录，分四组：男生 / 女生 / 动漫 / 表情。
+//  资源随 App 打包在 StickerPacks 下，运行时动态枚举，
+//  新增素材只需把 PNG 放进对应目录即可出现在面板中，无需改代码。
+//  不提供系统 emoji —— 全部使用透明底的高清贴图。
 //
 
 import UIKit
 
-/// 表情面板的三大页签
-enum StickerSection: Int, CaseIterable {
-    case emoji = 0
-    case girl = 1
-    case boy = 2
+/// 贴图分组
+enum StickerPack: String, CaseIterable {
+    case boy
+    case girl
+    case anime
+    case face
 
     var title: String {
         switch self {
-        case .emoji: return "表情"
-        case .girl: return "女生"
         case .boy: return "男生"
+        case .girl: return "女生"
+        case .anime: return "动漫"
+        case .face: return "表情"
         }
     }
 
+    /// Bundle 中的文件夹名
+    var folder: String {
+        switch self {
+        case .boy: return "Boys"
+        case .girl: return "Girls"
+        case .anime: return "Anime"
+        case .face: return "Faces"
+        }
+    }
+
+    /// 是否参与「按性别自动贴表情」
     var gender: AvatarGender? {
         switch self {
-        case .emoji: return nil
-        case .girl: return .girl
         case .boy: return .boy
+        case .girl: return .girl
+        default: return nil
         }
     }
 }
 
 enum StickerCatalog {
 
-    // MARK: - emoji（全部为脸部特写，可完整遮脸）
+    static func pack(for gender: AvatarGender) -> StickerPack {
+        gender == .girl ? .girl : .boy
+    }
 
-    static let emojis: [String] = [
-        // 经典脸
-        "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣",
-        "🥲", "🥹", "😊", "😇", "🙂", "🙃", "😉", "😌",
-        "😍", "🥰", "😘", "😗", "😙", "😚", "😋", "😛",
-        "😝", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🥸",
-        "🤩", "🥳", "😏", "😒", "😞", "😔", "😟", "😕",
-        "☹️", "😣", "😖", "😫", "😩", "🥺", "😢", "😭",
-        // 强情绪脸
-        "😤", "😠", "😡", "🤬", "🤯", "😳", "🥵", "🥶",
-        "😱", "😨", "😰", "😥", "😓", "🤗", "🤔", "🤭",
-        "🤫", "🤥", "😶", "😐", "😑", "😬", "🙄", "😯",
-        "😦", "😧", "😮", "😲", "🥱", "😴", "🤤", "😪",
-        "😵", "🤐", "🥴", "🤢", "🤮", "🤧", "😷", "🤒",
-        "🤕", "🤑", "🤠", "🤡", "😈", "👿", "👻", "💀",
-        // 拟人脸（脸部占比大）
-        "👶", "🧒", "👦", "👧", "🧑", "👨", "👩", "🧓",
-        "👴", "👵", "🤖", "👽", "🎃",
-        // 动物脸（脸部占满字形）
-        "🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼",
-        "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🙈",
-        "🙉", "🙊", "🐔", "🐧", "🐦", "🐤", "🦆", "🦉",
-        "🦄", "🐬", "🐳"
-    ]
+    /// 枚举某组全部贴图文件名（去掉 .png），按名称排序
+    static func fileNames(for pack: StickerPack) -> [String] {
+        // 文件夹引用在 bundle 中位于根目录（子目录名即 folder）
+        let urls = Bundle.main.urls(forResourcesWithExtension: "png", subdirectory: pack.folder)
+            ?? Bundle.main.urls(forResourcesWithExtension: "png", subdirectory: "StickerPacks/\(pack.folder)")
+        guard let urls else { return [] }
+        return urls.compactMap { $0.deletingPathExtension().lastPathComponent }.sorted()
+    }
 
-    // MARK: - 内置 Q版人物表情（bundle 资源）
-
-    static let girlStickers: [String] = (1...50).map { String(format: "girl_%02d", $0) }
-    static let boyStickers: [String] = (1...50).map { String(format: "boy_%02d", $0) }
-
-    /// 读取内置 Q版表情（bundle StickerPacks/Girls | Boys 目录）
-    static func avatarImage(named fileName: String, gender: AvatarGender) -> UIImage? {
-        let folder = gender == .girl ? "Girls" : "Boys"
+    static func image(named fileName: String, pack: StickerPack) -> UIImage? {
         guard let url = Bundle.main.url(forResource: fileName,
                                         withExtension: "png",
-                                        subdirectory: folder) else { return nil }
-        guard let data = try? Data(contentsOf: url) else { return nil }
+                                        subdirectory: "StickerPacks/\(pack.folder)"),
+              let data = try? Data(contentsOf: url) else { return nil }
         return UIImage(data: data)
     }
 
-    static func stickers(for gender: AvatarGender) -> [String] {
-        gender == .girl ? girlStickers : boyStickers
+    static func avatarImage(named fileName: String, gender: AvatarGender) -> UIImage? {
+        image(named: fileName, pack: pack(for: gender))
     }
 
-    // MARK: - 随机
-
-    /// 记录上一次随机结果，避免「一键随机」时没有变化
+    /// 随机贴图（带防重复）
     private static var lastRandomValue: String?
 
-    /// 随机一个 emoji（带防重复）
-    static func randomEmoji() -> String {
-        var candidate = emojis.randomElement() ?? "😀"
+    static func randomSticker(for pack: StickerPack) -> String? {
+        let pool = fileNames(for: pack)
+        guard !pool.isEmpty else { return nil }
+        var candidate = pool.randomElement() ?? pool[0]
         var guardCount = 0
-        while candidate == lastRandomValue && emojis.count > 1 && guardCount < 20 {
-            candidate = emojis.randomElement() ?? "😀"
+        let key = "\(pack.rawValue)/\(candidate)"
+        while key == lastRandomValue && pool.count > 1 && guardCount < 20 {
+            candidate = pool.randomElement() ?? pool[0]
             guardCount += 1
         }
-        lastRandomValue = candidate
+        lastRandomValue = "\(pack.rawValue)/\(candidate)"
         return candidate
     }
 
-    /// 随机一个内置 Q版表情（带防重复）
-    static func randomAvatar(gender: AvatarGender) -> String {
-        let pool = stickers(for: gender)
-        var candidate = pool.randomElement() ?? (pool.first ?? "girl_01")
-        var guardCount = 0
-        while candidate == lastRandomValue && pool.count > 1 && guardCount < 20 {
-            candidate = pool.randomElement() ?? (pool.first ?? "girl_01")
-            guardCount += 1
-        }
-        lastRandomValue = candidate
-        return candidate
+    static func randomAvatar(gender: AvatarGender) -> String? {
+        randomSticker(for: pack(for: gender))
     }
 }

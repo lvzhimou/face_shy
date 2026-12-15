@@ -29,9 +29,9 @@ enum AvatarGender: String {
 
 /// 元素内容
 enum ItemContent {
-    /// 系统 emoji
-    case emoji(String)
-    /// 内置 Q版人物表情（bundle 内 StickerPacks/Girls | Boys 目录的 png 文件名）
+    /// 内置贴图（bundle 内 StickerPacks/<分组> 目录的 png 文件名）
+    case sticker(fileName: String, pack: StickerPack)
+    /// 兼容旧存档：按性别读取（新代码不应再创建）
     case avatar(fileName: String, gender: AvatarGender)
     /// 用户上传的自定义贴纸（沙盒文件名，可能为带透明通道的抠图 PNG）
     case customSticker(fileName: String)
@@ -74,8 +74,8 @@ final class EditorItem {
     /// 元素名称（用于提示文案展示）
     var displayName: String {
         switch content {
-        case .emoji: return "表情贴纸"
-        case .avatar(_, let gender): return gender == .girl ? "女生表情" : "男生表情"
+        case .sticker(_, let pack): return "\(pack.title)贴纸"
+        case .avatar(_, let gender): return gender == .girl ? "女生贴纸" : "男生贴纸"
         case .customSticker: return "自定义贴纸"
         }
     }
@@ -83,7 +83,7 @@ final class EditorItem {
     /// 是否是可以替换表情的类型（当前所有元素都是）
     var isSticker: Bool {
         switch content {
-        case .emoji, .avatar, .customSticker: return true
+        case .sticker, .avatar, .customSticker: return true
         }
     }
 }

@@ -112,22 +112,22 @@ final class HomeViewController: UIViewController {
 
     /// 纯展示卡：不开交互，避免与下面真正的入口按钮抢「可点」的视觉语义
     private func makeHeroBanner() -> UIView {
-        let card = HeroBannerView()
-        card.roundCorners(radius: 24)
-        card.isUserInteractionEnabled = false
+        let card = GlassCardView()
+        card.corner = 28
+        card.cardTint = Theme.brandSoft.withAlphaComponent(0.45)
 
         let pill = makeCapsule(text: "🔒 全程本机运行 · 不上传照片")
 
         let title = UILabel()
         title.text = "给照片一键\n戴上表情面具"
         title.font = Theme.roundedFont(25, weight: .bold)
-        title.textColor = .white
+        title.textColor = Theme.textPrimary
         title.numberOfLines = 0
 
         let subtitle = UILabel()
-        subtitle.text = "本地 AI 识别人脸 · 200+ 表情随心换"
+        subtitle.text = "本地 AI 识别人脸 · 表情随心换"
         subtitle.font = Theme.font(13, weight: .medium)
-        subtitle.textColor = UIColor.white.withAlphaComponent(0.85)
+        subtitle.textColor = Theme.textSecondary
 
         let textStack = UIStackView(arrangedSubviews: [pill, title, subtitle])
         textStack.axis = .vertical
@@ -177,11 +177,13 @@ final class HomeViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = Theme.font(11, weight: .semibold)
-        label.textColor = .white
+        label.textColor = Theme.brand
 
         let capsule = UIView()
-        capsule.backgroundColor = UIColor.white.withAlphaComponent(0.18)
+        capsule.backgroundColor = Theme.surface.withAlphaComponent(0.7)
         capsule.layer.cornerRadius = 13
+        capsule.layer.borderWidth = 0.5
+        capsule.layer.borderColor = Theme.brand.withAlphaComponent(0.2).cgColor
         capsule.clipsToBounds = true
         capsule.addSubviews(label)
         label.pinEdges(to: capsule, insets: UIEdgeInsets(top: 5, left: 12, bottom: 5, right: 12))
@@ -290,15 +292,13 @@ final class HomeViewController: UIViewController {
     }
 
     private func makeFeatureTile(symbol: String, title: String) -> UIView {
-        let tile = UIView()
-        tile.backgroundColor = Theme.surface
-        tile.roundCorners(radius: 20)
-        // 只是说明性磁贴，不是按钮 —— 明确关闭交互，避免「整页都能点」的错觉
-        tile.isUserInteractionEnabled = false
+        let tile = GlassCardView()
+        tile.corner = 20
+        // 只是说明性磁贴，不是按钮 —— 玻璃底 + 关闭交互，避免「整页都能点」的错觉
 
         let icon = UIImageView(image: UIImage(systemName: symbol,
                                               withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .semibold)))
-        icon.tintColor = Theme.brand
+        icon.tintColor = Theme.brand.withAlphaComponent(0.75)
         icon.contentMode = .center
         icon.translatesAutoresizingMaskIntoConstraints = false
         icon.isUserInteractionEnabled = false
@@ -306,7 +306,7 @@ final class HomeViewController: UIViewController {
         let label = UILabel()
         label.text = title
         label.font = Theme.font(12, weight: .medium)
-        label.textColor = Theme.textSecondary
+        label.textColor = Theme.textTertiary
         label.textAlignment = .center
 
         tile.addSubviews(icon, label)
@@ -375,9 +375,8 @@ final class HomeViewController: UIViewController {
             stack.addArrangedSubview(row)
         }
 
-        let card = UIView()
-        card.backgroundColor = Theme.surface
-        card.roundCorners(radius: 22)
+        let card = GlassCardView()
+        card.corner = 22
 
         let vertical = UIStackView(arrangedSubviews: [title, stack])
         vertical.axis = .vertical
@@ -508,12 +507,14 @@ final class EntryCardButton: UIButton {
             UIColor.adaptive(light: 0x4B3ED8, dark: 0x4E3FD8).cgColor
         ]
         layer.insertSublayer(gradient, at: 0)
-        layer.cornerRadius = 22
+        layer.cornerRadius = 24
         layer.cornerCurve = .continuous
+        layer.borderWidth = 0.6
+        layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
         layer.shadowColor = UIColor.adaptive(light: 0x4B3ED8, dark: 0x000000).cgColor
-        layer.shadowOpacity = 0.28
-        layer.shadowRadius = 14
-        layer.shadowOffset = CGSize(width: 0, height: 8)
+        layer.shadowOpacity = 0.18
+        layer.shadowRadius = 12
+        layer.shadowOffset = CGSize(width: 0, height: 6)
         clipsToBounds = false
         layer.masksToBounds = false
     }

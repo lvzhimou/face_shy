@@ -208,15 +208,18 @@ final class EditorViewController: UIViewController {
             // 外扩 30%+ 才能把额头 / 发际线 / 耳侧一起遮住
             let expanded = rect.insetBy(dx: -rect.width * 0.30, dy: -rect.height * 0.32)
 
-            // 性别匹配：有把握时用对应性别的 Q版表情，没把握用 emoji
-            let content: ItemContent
+            // 性别匹配：有把握用对应性别贴图，没把握从「表情」组随机
+            let pack: StickerPack
             switch face.gender {
-            case .girl:
-                content = .avatar(fileName: StickerCatalog.randomAvatar(gender: .girl), gender: .girl)
-            case .boy:
-                content = .avatar(fileName: StickerCatalog.randomAvatar(gender: .boy), gender: .boy)
-            case .unknown:
-                content = .emoji(StickerCatalog.randomEmoji())
+            case .girl: pack = .girl
+            case .boy: pack = .boy
+            case .unknown: pack = .face
+            }
+            let content: ItemContent
+            if let name = StickerCatalog.randomSticker(for: pack) {
+                content = .sticker(fileName: name, pack: pack)
+            } else {
+                content = .customSticker(fileName: "")
             }
 
             let item = EditorItem(content: content,
@@ -352,7 +355,7 @@ final class EditorViewController: UIViewController {
     /// - 没有选中 -> 换全部人脸贴纸（没有人脸贴纸时退回换全部）
     private func randomizeFaceStickers() {
         if let id = selectedItemID, let item = items.first(where: { $0.id == id }) {
-            let content = ItemContent.emoji(StickerCatalog.randomEmoji())
+            let content = randomContent(for: item.content)
             item.content = content
             itemViews[id]?.updateContent(content)
             Toast.show("已随机更换当前表情", in: view)
@@ -368,11 +371,25 @@ final class EditorViewController: UIViewController {
         }
 
         for item in targets {
-            let content = ItemContent.emoji(StickerCatalog.randomEmoji())
+            let content = randomContent(for: item.content)
             item.content = content
             itemViews[item.id]?.updateContent(content)
         }
         Toast.show("已随机更换 \(targets.count) 个表情", in: view)
+    }
+
+    /// 按当前内容的分组随机一个同组贴图
+    private func randomContent(for current: ItemContent) -> ItemContent {
+        let pack: StickerPack
+        switch current {
+        case .sticker(_, let p): pack = p
+        case .avatar(_, let gender): pack = StickerCatalog.pack(for: gender)
+        case .customSticker: pack = .face
+        }
+        if let name = StickerCatalog.randomSticker(for: pack) {
+            return .sticker(fileName: name, pack: pack)
+        }
+        return current
     }
 
     /// - Parameter isReplacing: 是否由「换表情」入口触发（只换当前选中的那个）
@@ -420,12 +437,21 @@ final class EditorViewController: UIViewController {
     }
 
     /// 手动添加一个贴纸（用于识别失败或想额外贴纸的情况）
-    private func addManualSticker(content: ItemContent = .emoji("😀")) {
+    private func addManualSticker(content: ItemContent? = nil) {
         let canvasSize = canvasView.canvasSize
         guard canvasSize.width > 0 else { return }
 
+        let resolved: ItemContent
+        if let content = content {
+            resolved = content
+        } else if let name = StickerCatalog.randomSticker(for: .face) {
+            resolved = .sticker(fileName: name, pack: .face)
+        } else {
+            resolved = .customSticker(fileName: "")
+        }
+
         let side = min(canvasSize.width, canvasSize.height) * 0.28
-        let item = EditorItem(content: content,
+        let item = EditorItem(content: resolved,
                               role: .free,
                               center: CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2),
                               baseSize: CGSize(width: side, height: side))
@@ -489,6 +515,9 @@ final class EditorViewController: UIViewController {
                 self.presentAlert(title: "导出失败", message: "图片处理出现问题，请重试")
                 return
             }
+
+            // 水印在压缩前叠加，保证清晰度
+            output = WatermarkRenderer.apply(to: output, config: .current)
 
             if compress {
                 output = output.resized(maxDimension: 2048)

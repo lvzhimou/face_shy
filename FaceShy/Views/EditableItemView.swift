@@ -50,7 +50,6 @@ final class EditableItemView: UIView {
     private let hitAreaMargin: CGFloat = 44
 
     private var contentView: UIView?
-    private var textLabel: UILabel?
     private let deleteButton = UIButton(type: .custom)
     private let replaceButton = UIButton(type: .custom)
 
@@ -99,20 +98,13 @@ final class EditableItemView: UIView {
     private func rebuildContent() {
         contentView?.removeFromSuperview()
         contentView = nil
-        textLabel = nil
 
         let view: UIView
         switch content {
-        case .emoji(let value):
-            let label = UILabel()
-            label.text = value
-            label.textAlignment = .center
-            label.numberOfLines = 1
-            label.adjustsFontSizeToFitWidth = true
-            label.minimumScaleFactor = 0.2
-            label.baselineAdjustment = .alignCenters
-            textLabel = label
-            view = label
+        case .sticker(let fileName, let pack):
+            let imageView = UIImageView(image: StickerCatalog.image(named: fileName, pack: pack))
+            imageView.contentMode = .scaleAspectFit
+            view = imageView
 
         case .avatar(let fileName, let gender):
             let imageView = UIImageView(image: StickerCatalog.avatarImage(named: fileName, gender: gender))
@@ -161,16 +153,9 @@ final class EditableItemView: UIView {
         playContentPop()
     }
 
-    /// 缩放变化时同步字号，保证 emoji 清晰不模糊
+    /// 内容外观（贴图均为矢量式高清 PNG，无需按缩放改字号）
     private func applyContentAppearance() {
-        switch content {
-        case .emoji:
-            let side = min(baseSize.width, baseSize.height) * scaleFactor
-            textLabel?.font = UIFont.systemFont(ofSize: max(side * 0.94, 6))
-
-        case .avatar, .customSticker:
-            break
-        }
+        // 无额外处理，保留接口便于日后扩展
     }
 
     // MARK: - 几何

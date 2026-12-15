@@ -15,6 +15,7 @@ import UIKit
 final class SettingsViewController: UIViewController {
 
     private enum Row: Int, CaseIterable {
+        case watermark
         case clearStickers
         case privacy
         case version
@@ -59,6 +60,13 @@ final class SettingsViewController: UIViewController {
                                           detail: String?,
                                           showsChevron: Bool) {
         switch row {
+        case .watermark:
+            let on = WatermarkConfig.current.enabled
+            return ("camera.filters",
+                    Theme.brand,
+                    "水印设置",
+                    on ? "已开启 · \(WatermarkConfig.current.type == .text ? "文字" : "图片")" : "未开启",
+                    true)
         case .clearStickers:
             return ("trash",
                     Theme.danger,
@@ -154,7 +162,7 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
     }
 
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
-        let titles = ["表情包", "隐私", "关于"]
+        let titles = ["水印", "表情包", "隐私", "关于"]
         let label = UILabel()
         label.text = "  " + titles[section]
         label.font = Theme.font(13, weight: .semibold)
@@ -177,6 +185,8 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         switch row(at: indexPath) {
+        case .watermark:
+            navigationController?.pushViewController(WatermarkSettingsViewController(), animated: true)
         case .clearStickers:
             clearCustomStickers()
         case .privacy:
